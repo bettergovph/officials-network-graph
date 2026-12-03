@@ -94,6 +94,20 @@ export async function seoSnapshot(assets: Fetcher, url: URL): Promise<Seo> {
     return pages[path]!;
 }
 
+const redirects = new WeakMap<Fetcher, Promise<Record<string, string>>>();
+/** Path of the page that replaced a retired person id (scripts/build-redirects.mjs), or null. Never throws: the page is a 404 either way. */
+export async function personRedirect(assets: Fetcher, path: string): Promise<string | null> {
+    const id = path.match(/^\/person\/[^/]+\/([a-f0-9]{10})$/)?.[1];
+    if (!id) return null;
+    let pending = redirects.get(assets);
+    if (!pending) {
+        pending = readJson(assets, '../person-redirects.json.gz') as Promise<Record<string, string>>;
+        redirects.set(assets, pending);
+        pending.catch(() => redirects.delete(assets));
+    }
+    try { const map = await pending; return Object.hasOwn(map, id) ? `/person/${map[id]}` : null; } catch { return null; }
+}
+
 export async function sitemapSnapshot(assets: Fetcher, url: URL): Promise<Response | null> {
     const m = await manifest(assets);
     // Match the legacy numeric page aliases, including leading zeros and page zero.

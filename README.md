@@ -24,6 +24,7 @@ A *bloc* is the set of officials in one province who carry a surname as last nam
   - `docs/coverage.md`: coverage report.
 - `scripts/build-geo.ts` (`npm run geo`, also run by `npm run data`) downloads PSGC 2023 boundaries from [philippines-json-maps](https://github.com/faeldon/philippines-json-maps), matches them to our provinces and towns, simplifies them, and writes `public/data/geo/`.
 - `scripts/lib/relocate.ts` puts officials the 2010 and 2013 winners files list under the wrong town back in the one that elected them, using the vote file. Otherwise the same people are counted again as inferred winners.
+- `scripts/build-redirects.mjs` (`npm run data:redirects`, also run by `npm run data`) compares the committed shards with the rebuilt ones and writes `public/data/person-redirects.json.gz`: for each person id a rebuild retired, the person who now holds the same candidacies. Old person pages then redirect (301) instead of returning 404. Run it before committing new data; if the old data is no longer at `HEAD`, pass `--base <git ref>`. Earlier redirects are kept.
 - `scripts/build-timeline.mjs` (`npm run data:timeline`, also run by `npm run data`) reads the committed shards and writes `public/data/timeline.json.gz`. It repeats the atlas rule (`build()` in `src/views/dynasties.ts`, 2+ seats) on the same `public/data/winners` files, so both pages show the same numbers; change both together. It also writes the last-names-only share and the middle-name coverage of each election (42% of 2001 winners, 86% of 2025), because the growth is partly better records.
 - The site is a Vite + TypeScript single-page app (`src/`) using [D3](https://d3js.org/) and [Leaflet](https://leafletjs.com/) with OpenStreetMap tiles. Browsing and search read static JSON shards. Server-rendered page summaries also use generated JSON, including every politician's page, so browsing does not query D1 even on a cold edge cache.
 - `scripts/build-snapshots.mjs` reads the existing local SQLite database without modifying it and generates `public/data/snapshots/`: API summaries, province/town and national results, first-page leaderboards, browser search records, page summaries, and XML sitemaps. The committed snapshots are deployed with the other static assets. `npm run build` verifies their checksums and source/data versions before bundling.
@@ -48,6 +49,7 @@ The same Worker serves a read-only JSON API under `/api/v1` and a Model Context 
 ```bash
 npm install
 npm run data        # download sources, build data/dynasty.sqlite, data/d1, public/data, docs/coverage.md, then boundaries (~2 min)
+npm run data:redirects # map person ids retired since the last commit to their new pages; run before committing rebuilt data
 npm run data:timeline  # regenerate the timeline shard from the committed shards; no downloads
 npm run data:snapshots # regenerate snapshots from the existing local SQLite database; no downloads or D1 calls
 # DYNASTY_SQLITE=path makes the data, snapshot and test commands use another database; `npm run data` will not overwrite a symlink

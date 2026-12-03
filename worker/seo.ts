@@ -6,7 +6,7 @@
  */
 import type { Env } from './index';
 import { ApiError } from './params';
-import { seoSnapshot, sitemapSnapshot } from './snapshots';
+import { personRedirect, seoSnapshot, sitemapSnapshot } from './snapshots';
 
 const SITE = 'https://dynasties.bettergov.ph';
 const BRAND = 'Dynasties by BetterGov.ph';
@@ -83,6 +83,11 @@ export async function renderPage(request: Request, env: Env, url: URL): Promise<
         failed = true;
         const status = error instanceof ApiError && error.status === 404 ? 404 : env.STATIC_DATA === '1' ? 503 : undefined;
         seo = { title: status === 404 ? `Page not found · ${BRAND}` : BRAND, description: DEFAULT_DESC, canonical: SITE + url.pathname, status, noindex: true };
+    }
+    if (seo.status === 404) {
+        const to = await personRedirect(env.ASSETS, url.pathname.replace(/\/+$/, ''));
+        // A day, not forever: a later rebuild can bring an id back.
+        if (to) return new Response(null, { status: 301, headers: { location: to + url.search, 'cache-control': 'public, max-age=86400' } });
     }
     const head = [`<link rel="canonical" href="${esc(seo.canonical)}">`, `<meta name="twitter:card" content="summary_large_image">`, `<meta name="twitter:title" content="${esc(seo.title)}">`, `<meta name="twitter:description" content="${esc(seo.description)}">`, seo.jsonld ? `<script type="application/ld+json">${JSON.stringify(seo.jsonld).replace(/</g, '\\u003c')}</script>` : ''].join('');
     const out = new HTMLRewriter()

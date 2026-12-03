@@ -1,4 +1,4 @@
-import { loadIndex, loadProvince, personCandidacies, findProvince } from '../data';
+import { loadIndex, loadProvince, loadRedirects, personCandidacies, findProvince } from '../data';
 import { esc, fmt, pct, title, regionLabel, hrefProvince, hrefTown, hrefPerson, posLabel, personName, sexMark } from '../util';
 import { crumbs, loading, failed, slugOf, resultBadge } from './shared';
 
@@ -8,6 +8,10 @@ export async function person(root: HTMLElement, provSlug: string, pid: string) {
         const [index, shard] = await Promise.all([loadIndex(), loadProvince(provSlug)]);
         const p = shard.persons[pid];
         const found = findProvince(index, provSlug);
+        if (!p) {
+            const [slug, id] = ((await loadRedirects())[pid] ?? '').split('/');
+            if (slug && id && id !== pid) { history.replaceState(null, '', hrefPerson(slug, id) + location.search); return person(root, slug, id); }
+        }
         if (!p || !found) { failed(root, 'No such person'); return; }
         const runs = personCandidacies(shard, pid);
         const wins = runs.filter(r => r.cand[3]).length;
