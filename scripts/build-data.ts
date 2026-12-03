@@ -21,6 +21,8 @@ import { pipeline } from 'node:stream/promises';
 import { DatabaseSync } from 'node:sqlite';
 import { readCSV, csvEscape } from './lib/csv.ts';
 import { clean, key, splitFirst, slug, isSuffix, POSCODE, PROVINCE_LEVEL, NATIONAL, posRank, PROVINCE_ALIAS } from './lib/names.ts';
+import { relocateWinners, dropRepeats, restoreParticle, lastMatches, firstCompatible } from './lib/relocate.ts';
+import { restoreSurnames, PARTICLE_YEARS, type FullName } from './lib/particles.ts';
 
 const RAW = 'data/raw';
 const SOURCES = [
@@ -30,7 +32,7 @@ const SOURCES = [
 const WINNERS = path.join(RAW, SOURCES[0]!.file);
 const VOTES = path.join(RAW, SOURCES[1]!.file);
 const PUB = 'public/data';
-const SQLITE = 'data/dynasty.sqlite';
+const SQLITE = process.env['DYNASTY_SQLITE'] || 'data/dynasty.sqlite';
 const D1DIR = 'data/d1';
 const FIRST_VOTE_YEAR = 2010;
 const SENATE_SEATS = 12;
@@ -43,8 +45,10 @@ interface Cand {
     last: string; first: string; middle: string; suffix: string; title: string; party: string; sex: string;
     lastKey: string; firstKey: string; midKey: string;
     votes: number | null; won: boolean; ballot: string; link: Link;
-    contest?: Contest; pid?: string; rank?: number | null; conf?: Conf;
+    origin?: Origin; contest?: Contest; pid?: string; rank?: number | null; conf?: Conf;
 }
+/** Where a row was filed before town names and places were corrected. Person ids are seeded with it, so corrections keep page URLs. */
+interface Origin { prov: string; city: string; lastKey: string; firstKey: string }
 interface Contest {
     id: string; year: number; prov: string; city: string; district: string; position: string;
     cands: Cand[]; seats: number; total: number | null; lastWinner: number | null; runnerUp: number | null;
@@ -58,7 +62,7 @@ interface Person {
 interface VoteCand { // aggregated vote row, pre-link
     year: number; prov: string; city: string; district: string; position: string; unitKey: string;
     last: string; first: string; suffix: string; middle: string; party: string; title: string; ballot: string; votes: number;
-    lastKey: string; firstKey: string; midKey: string; linked: boolean;
+    lastKey: string; firstKey: string; midKey: string; linked: boolean; origin?: Origin;
 }
 
 const log = (...a: unknown[]) => console.log(new Date().toISOString().slice(11, 19), ...a);
@@ -78,7 +82,7 @@ async function ensureRaw() {
 }
 
 // ---------- 1. winners ----------
-interface WinnerRow { year: number; region: string; prov: string; city: string; position: string; unitKey: string; last: string; first: string; middle: string; suffix: string; title: string; party: string; sex: string; lastKey: string; firstKey: string; midKey: string }
+interface WinnerRow { year: number; region: string; prov: string; city: string; position: string; unitKey: string; last: string; first: string; middle: string; suffix: string; title: string; party: string; sex: string; lastKey: string; firstKey: string; midKey: string; origin?: Origin; moved?: boolean; full?: FullName }
 async function loadWinners(): Promise<{ rows: WinnerRow[]; regionOf: Map<string, string> }> {
     const rows: WinnerRow[] = [];
     const regionByYear = new Map<string, [number, string]>();
@@ -183,12 +187,13 @@ function lev(a: string, b: string): number {
 }
 /**
  * The sources spell some towns differently in different years ("KABUGAO CAPITAL" / "KABUGAO", "KALOOKAN" / "CALOOCAN").
- * Two names in one province that never appear in the same election and look alike are the same town:
+ * Two names in one province that never appear in the same file of the same election and look alike are the same town (the
+ * 2013 winners file says "DARAGA LOCSIN" where the 2013 vote file says "DARAGA"):
  * a name that extends another collapses to the shorter one; spelling variants take the latest election's form.
  */
-function cityAliases(rows: { prov: string; city: string; year: number }[]): Map<string, string> {
-    const years = new Map<string, Set<number>>();
-    for (const r of rows) if (r.city) (years.get(`${r.prov}|${r.city}`) ?? years.set(`${r.prov}|${r.city}`, new Set()).get(`${r.prov}|${r.city}`)!).add(r.year);
+function cityAliases(files: { prov: string; city: string; year: number }[][]): Map<string, string> {
+    const years = new Map<string, Set<number>>(); // year plus a tenth per file, so only names within one file collide
+    for (const [i, rows] of files.entries()) for (const r of rows) if (r.city) (years.get(`${r.prov}|${r.city}`) ?? years.set(`${r.prov}|${r.city}`, new Set()).get(`${r.prov}|${r.city}`)!).add(r.year + i / 10);
     const byProv = new Map<string, { city: string; years: Set<number>; norm: string }[]>();
     for (const [k, ys] of years) { const [prov, city] = k.split('|') as [string, string]; (byProv.get(prov) ?? byProv.set(prov, []).get(prov)!).push({ city, years: ys, norm: cityNorm(city) }); }
     const alias = new Map<string, string>();
@@ -201,7 +206,7 @@ function cityAliases(rows: { prov: string; city: string; year: number }[]): Map<
             if (!similar) continue;
             let keep: typeof a, drop: typeof a;
             if (prefix && a.norm !== b.norm) [keep, drop] = a.norm.length < b.norm.length ? [a, b] : [b, a];
-            else [keep, drop] = Math.max(...a.years) > Math.max(...b.years) ? [a, b] : [b, a];
+            else [keep, drop] = Math.max(...[...a.years].map(Math.trunc)) > Math.max(...[...b.years].map(Math.trunc)) ? [a, b] : [b, a];
             const target = CITY_CANON[keep.city] && [a, b].some(x => x.city === CITY_CANON[keep.city]) ? CITY_CANON[keep.city]! : keep.city;
             for (const x of [a, b]) if (x.city !== target) alias.set(`${prov}|${x.city}`, target);
         }
@@ -212,15 +217,6 @@ function cityAliases(rows: { prov: string; city: string; year: number }[]): Map<
 }
 
 // ---------- 3. link winners to vote candidates, build contests ----------
-const lastMatches = (a: string, b: string) => a === b || a.split(' ').includes(b) || b.split(' ').includes(a);
-const firstCompatible = (a: string, b: string) => {
-    if (!a || !b) return false;
-    if (a === b) return true;
-    const ta = a.split(' ')[0]!, tb = b.split(' ')[0]!;
-    if (ta === tb) return true;
-    return Math.min(ta.length, tb.length) >= 3 && (ta.startsWith(tb) || tb.startsWith(ta));
-};
-
 function buildContests(winners: WinnerRow[], votes: VoteCand[], membership: Membership) {
     const contests = new Map<string, Contest>();
     // A city that owns its own district ("CITY OF CEBU - FIRST LEGDIST") becomes that contest's city.
@@ -250,6 +246,12 @@ function buildContests(winners: WinnerRow[], votes: VoteCand[], membership: Memb
     const linkStats = new Map<number, Record<Link, number>>();
     const bump = (y: number, l: Link) => { const s = linkStats.get(y) ?? linkStats.set(y, { exact: 0, surname: 0, prefix: 0, 'winner-only': 0, 'votes-only': 0, inferred: 0 }).get(y)!; s[l]++; };
 
+    // After linking, so no contest, link or seat depends on it. The name as listed still seeds the person id.
+    const rename = (c: Cand, w: WinnerRow) => {
+        if (!w.full || c.lastKey !== w.lastKey) return; // a moved official already took the ballot's surname
+        c.origin ??= { prov: c.prov, city: c.city, lastKey: c.lastKey, firstKey: c.firstKey };
+        Object.assign(c, w.full);
+    };
     for (const w of winners) {
         const race = w.year >= FIRST_VOTE_YEAR ? byRace.get(raceOf(w)) : undefined;
         let hit: VoteCand | undefined, link: Link = 'winner-only';
@@ -263,24 +265,30 @@ function buildContests(winners: WinnerRow[], votes: VoteCand[], membership: Memb
                 else if (sameLast.length > 1) { const pref = sameLast.filter(v => firstCompatible(v.firstKey, w.firstKey)); if (pref.length === 1) { hit = pref[0]; link = 'prefix'; } }
             }
         }
-        const base = { year: w.year, prov: w.prov, position: w.position, last: w.last, first: w.first, middle: w.middle, suffix: w.suffix, title: w.title, sex: w.sex, lastKey: w.lastKey, firstKey: w.firstKey, midKey: w.midKey, won: true };
+        const base = { year: w.year, prov: w.prov, position: w.position, last: w.last, first: w.first, middle: w.middle, suffix: w.suffix, title: w.title, sex: w.sex, lastKey: w.lastKey, firstKey: w.firstKey, midKey: w.midKey, won: true, ...(w.origin ? { origin: w.origin } : {}) };
         let c: Cand;
         if (hit) {
             hit.linked = true;
             c = { ...base, city: hit.city, district: hit.district, unitKey: hit.unitKey, party: w.party || hit.party, votes: hit.votes, ballot: hit.ballot, link };
+            if (w.moved && hit.origin) { // the vote row is the person's record in later elections
+                c.origin = hit.origin;
+                if (restoreParticle(c.lastKey, hit.lastKey)) { c.last = hit.last; c.lastKey = hit.lastKey; c.middle = w.full?.middle ?? c.middle.replace(/(^|\s+)(DE LOS|DE LAS|DE LA|DELOS|DELAS|DELA|DEL|DE|SAN)$/, ''); c.midKey = key(c.middle); }
+            }
+            rename(c, w);
             if (!c.middle && hit.middle.length > 2) c.middle = hit.middle, c.midKey = hit.midKey;
         } else {
             // Attach to the race's only contest when there is exactly one; otherwise a district-less contest.
             const districts = race ? [...new Set(race.map(v => `${v.unitKey}|${v.district}|${v.city}`))] : [];
             const only = districts.length === 1 ? districts[0]!.split('|') as [string, string, string] : null;
             c = { ...base, city: only ? only[2] : w.city, district: only ? only[1] : '', unitKey: only ? only[0] : '', party: w.party, votes: null, ballot: '', link };
+            rename(c, w);
         }
         bump(w.year, link);
         c.contest = getContest(c); c.contest.cands.push(c); cands.push(c);
     }
     for (const v of votes) {
         if (v.linked) continue;
-        const c: Cand = { year: v.year, prov: v.prov, city: v.city, district: v.district, position: v.position, unitKey: v.unitKey, last: v.last, first: v.first, middle: v.middle.length > 2 ? v.middle : '', suffix: v.suffix, title: v.title, party: v.party, sex: '', lastKey: v.lastKey, firstKey: v.firstKey, midKey: v.middle.length > 2 ? v.midKey : '', votes: v.votes, won: false, ballot: v.ballot, link: 'votes-only' };
+        const c: Cand = { year: v.year, prov: v.prov, city: v.city, district: v.district, position: v.position, unitKey: v.unitKey, last: v.last, first: v.first, middle: v.middle.length > 2 ? v.middle : '', suffix: v.suffix, title: v.title, party: v.party, sex: '', lastKey: v.lastKey, firstKey: v.firstKey, midKey: v.middle.length > 2 ? v.midKey : '', votes: v.votes, won: false, ballot: v.ballot, link: 'votes-only', ...(v.origin ? { origin: v.origin } : {}) };
         bump(v.year, 'votes-only');
         c.contest = getContest(c); c.contest.cands.push(c); cands.push(c);
     }
@@ -365,7 +373,8 @@ function resolvePersons(cands: Cand[]) {
             if (c.link !== 'votes-only' && c.first.length > best.first.length && firstCompatible(c.firstKey, best.firstKey)) { best.first = c.first; best.firstKey = c.firstKey; }
             c.pid = best.id; c.conf = bestConf; confStats[bestConf]++;
         } else {
-            let id = crypto.createHash('sha1').update(`${c.lastKey}|${c.firstKey}|${slug(c.prov)}|${c.year}|${slug(c.city)}|${POSCODE[c.position] ?? c.position}`).digest('hex').slice(0, 10);
+            const o = c.origin ?? c;
+            let id = crypto.createHash('sha1').update(`${o.lastKey}|${o.firstKey}|${slug(o.prov)}|${c.year}|${slug(o.city)}|${POSCODE[c.position] ?? c.position}`).digest('hex').slice(0, 10);
             while (ids.has(id)) id = crypto.createHash('sha1').update(id).digest('hex').slice(0, 10);
             ids.add(id);
             const p: Person = { id, last: c.last, first: c.first, middle: c.middle, suffix: c.suffix, sex: c.sex, lastKey: c.lastKey, firstKey: c.firstKey, midKey: c.midKey, prov: c.prov, cities: new Set([c.city]), cands: [c] };
@@ -425,18 +434,31 @@ async function main() {
     const t0 = Date.now();
     await ensureRaw();
     log('reading winners');
-    const { rows: winners, regionOf } = await loadWinners();
-    log(`  ${winners.length} winners, ${regionOf.size} provinces`);
+    const { rows: listed, regionOf } = await loadWinners();
+    const winners = dropRepeats(listed);
+    log(`  ${winners.length} winners (${listed.length - winners.length} repeated rows dropped), ${regionOf.size} provinces`);
     log('reading vote counts');
     const { local, national, membership } = await loadVotes(regionOf);
     // One spelling per town: "M LANG" (2004) and "M'LANG" (2010+) share a slug; keep the latest election's form.
     const canon = new Map<string, [number, string]>();
     for (const r of [...winners, ...local]) { if (!r.city) continue; const k = `${r.prov}|${slug(r.city)}`; const cur = canon.get(k); if (!cur || cur[0] < r.year) canon.set(k, [r.year, r.city]); }
     for (const r of [...winners, ...local]) if (r.city) r.city = canon.get(`${r.prov}|${slug(r.city)}`)![1];
-    const aliases = cityAliases([...winners, ...local]);
+    // First names that never share an election, then names that never share a file. The place in between seeds person ids.
+    const aliases = cityAliases([[...winners, ...local]]);
     for (const r of [...winners, ...local]) if (r.city) r.city = aliases.get(`${r.prov}|${r.city}`) ?? r.city;
+    for (const r of [...winners, ...local]) if (!PROVINCE_LEVEL.has(r.position)) r.origin = { prov: r.prov, city: r.city, lastKey: r.lastKey, firstKey: r.firstKey };
+    const acrossFiles = cityAliases([winners, local]);
+    for (const r of [...winners, ...local]) if (r.city) r.city = acrossFiles.get(`${r.prov}|${r.city}`) ?? r.city;
+    for (const [k, v] of aliases) aliases.set(k, acrossFiles.get(`${k.split('|')[0]}|${v}`) ?? v);
+    for (const [k, v] of acrossFiles) if (!aliases.has(k)) aliases.set(k, v);
     for (const [mk, towns] of membership) { const prov = mk.split('|')[1]!; const fixed = new Set([...towns].map(t => { const c = canon.get(`${prov}|${slug(t)}`)?.[1] ?? t; return aliases.get(`${prov}|${c}`) ?? c; })); membership.set(mk, fixed); }
     log(`  ${aliases.size} town-name variants merged`);
+    const moves = relocateWinners(winners, local);
+    log(`  ${moves.length} misfiled winners moved to the town or district that elected them`);
+    for (const m of moves) (m.winner as WinnerRow).moved = true;
+    const restored = restoreSurnames(winners, [...winners.filter(w => !PARTICLE_YEARS.includes(w.year)), ...local]);
+    for (const [w, full] of restored) w.full = full;
+    log(`  ${restored.size} surnames given their particle back`, Object.fromEntries(PARTICLE_YEARS.map(y => [y, [...restored.keys()].filter(w => w.year === y).length])));
     log('linking winners to candidates');
     const { contests, cands, linkStats } = buildContests(winners, local, membership);
     log(`  ${contests.length} contests, ${cands.length} candidacies`);
@@ -461,6 +483,7 @@ async function main() {
     // ----- SQLite -----
     log('writing sqlite');
     fs.mkdirSync('data', { recursive: true });
+    if (fs.lstatSync(SQLITE, { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error(`${SQLITE} is a symlink to a backup (data/DATA_BACKUP_NOTE.md). Set DYNASTY_SQLITE to a new path.`);
     if (fs.existsSync(SQLITE)) fs.unlinkSync(SQLITE);
     const db = new DatabaseSync(SQLITE);
     db.exec('PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF;');
@@ -599,6 +622,7 @@ async function main() {
         lines.push(`| ${y} | ${fmt(w)} | ${fmt(cs.length)} | ${fmt(ks.length)} | ${fmt(new Set(ks.filter(k => k.city).map(k => k.prov + '|' + k.city)).size)} | ${fmt(linked)} (${w ? Math.round(100 * linked / w) : 0}%) | ${fmt(s['winner-only'])} | ${fmt(s.inferred)} | ${fmt(s['votes-only'] - s.inferred)} |`);
     }
     lines.push('', 'Linked = the winner was found among that contest\'s vote rows (exact name, unique surname, or first-name prefix). Unlinked winners keep their seat but have no vote count. Inferred = the winners file has no row for the contest, so the top candidates by votes are marked as winners using the seat count seen in other years. Before 2010 no vote data exists.', '',
+        `The 2010 and 2013 winners files list many city officials under a neighboring town, another province or no town. ${fmt(moves.filter(m => m.winner.year === 2010).length)} officials of 2010 and ${fmt(moves.filter(m => m.winner.year === 2013).length)} of 2013 were moved to the place whose ballot they were on (\`scripts/lib/relocate.ts\`), and ${listed.length - winners.length} rows repeated word for word were dropped. Without this the same people were counted again as inferred winners.`, '',
         '## Persons', '', `${fmt(persons.length)} persons from ${fmt(cands.length)} candidacies. How each candidacy after a person's first was attached:`, '',
         '| Confidence | Candidacies | Rule |', '|---|---|---|',
         `| exact | ${fmt(confStats.exact)} | same surname, first name and middle name in the same province |`,
@@ -607,7 +631,10 @@ async function main() {
         `| new | ${fmt(confStats.new)} | first candidacy of a person |`, '',
         `Repeat politicians (2+ candidacies): ${fmt(persons.filter(p => p.cands.length > 1).length)}. Winners of 5+ elections: ${fmt(persons.filter(p => p.cands.filter(c => c.won).length >= 5).length)}.`, '',
         '## Known gaps', '', '- 2010 vote counts cover about two thirds of towns; 2013 about 90%. Missing towns still list winners, without votes.',
-        '- 2025 `rank` in the source is unreliable and is ignored; ranks here are recomputed from votes.', '- Party list rows are organizations, not people, and are only shown as vote totals.',
+        '- 2025 `rank` in the source is unreliable and is ignored; ranks here are recomputed from votes.', '- 2010 and 2013 still hold errors that the vote file cannot settle: about 40 to 50 extra House members per election who held other offices or districts, officials of towns without vote rows who stay under the neighboring town, several hundred councilors with no town, and about 11 extra mayors in 2013. A few rows repeated word for word also remain in 2004 (9), 2007 (10) and 2025 (2).',
+        `- The 2004, 2007, 2010 and 2013 winners files put surname particles in the middle name ("CRUZ, JUAN SANTOS DE LA"). ${fmt(restored.size)} officials (${PARTICLE_YEARS.map(y => `${fmt([...restored.keys()].filter(w => w.year === y).length)} in ${y}`).join(', ')}) have their surname back ("DELA CRUZ, JUAN SANTOS"), because the files that keep particles hold that surname (\`scripts/lib/particles.ts\`). About 30 rows whose middle name ends like a particle are left as listed, because no other file has that surname ("BIRUAR, ADNAN AL") or the person is listed without it. Middle names were not changed: the files mostly drop their particles ("CRUZ" for DELA CRUZ) until 2022, so a child of a DELA CRUZ mother can still count with the CRUZ family.`,
+        '- "DELA CRUZ" and "DE LA CRUZ" are kept as the files spell them and count as two surnames, in every election.',
+        '- Party list rows are organizations, not people, and are only shown as vote totals.',
         '- Representatives and board members are elected per legislative district. From 2010 the vote file names the district and its towns, and a city with its own district (Cebu City, Quezon City, Mandaue) is treated as that city\'s contest. Before 2010 the winners file has no district, so a province\'s representatives sit in one district-less contest and the member towns are borrowed from the nearest later election.',
         '- Two people with the same surname and first name in the same province but different towns are kept separate; nicknames that are not prefixes ("ATTING" for ROBERTO) create separate persons. See `match` on each candidacy.');
     fs.mkdirSync('docs', { recursive: true });

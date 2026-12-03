@@ -3,6 +3,7 @@ const ENT: Record<string, string> = { NTILDE: 'Ñ', AMP: '&', APOS: "'", QUOT: '
 /** Undo the HTML-entity mangling found in the 2010 vote file ("BARO&AMP;NTILDE;A"). */
 export function decodeEntities(s: string): string {
     return s
+        .replace(/Ã[\u2018\u0091±]/g, 'Ñ') // the 2013 winners file holds UTF-8 read as Latin ("CAÃ‘ETE")
         .replace(/&(?:AMP;)+([A-Z]+);/gi, (m, name: string) => ENT[name.toUpperCase()] ?? m)
         .replace(/&([A-Z]+);/gi, (m, name: string) => ENT[name.toUpperCase()] ?? m)
         .replace(/&#(\d+);/g, (_m, n: string) => String.fromCharCode(+n));

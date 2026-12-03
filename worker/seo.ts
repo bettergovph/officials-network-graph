@@ -67,6 +67,7 @@ export async function seoFor(url: URL, db: D1Database): Promise<Seo> {
     }
     if (path === '/officials' || path === '/people') return { ...base, canonical: SITE + '/officials', title: `Officials search: every Philippine local politician since 2001 · ${BRAND}`, description: 'Search 175,000 people who ran for governor, mayor, representative, board member or councilor in the Philippines since 2001, and see who keeps winning, running and losing.' };
     if (path === '/search') return { ...base, noindex: true, title: `Search · ${BRAND}` };
+    if (path === '/timeline') return { ...base, canonical: SITE + '/timeline', title: `Timeline: how surname blocs spread across the Philippines, 2001–2025 · ${BRAND}`, description: 'Play the province map from 2001 to 2025 and see the share of local offices held by officials who share a surname grow, province by province and election by election.' };
     if (path === '/about') return { ...base, title: `About Dynasties: sources, method and BetterGov.ph · ${BRAND}`, description: 'How Dynasties is built: Open Halalan election results, PSA poverty data, PSGC boundaries, how people are matched across elections, and the caveats to keep in mind.' };
     if (path === '/developers' || path === '/api-docs') return { ...base, canonical: SITE + '/developers', title: `API and MCP server for Philippine election data · ${BRAND}`, description: 'A free read-only JSON API and Model Context Protocol server for Philippine local election data 2001–2025: candidates, winners, contests, surname blocs and national results.' };
     return { ...base, noindex: true, status: 404, title: `Page not found · ${BRAND}` };
@@ -113,7 +114,7 @@ export async function sitemap(url: URL, env: Env, vintage: string): Promise<Resp
         const provs = await db.prepare(`SELECT slug FROM provinces ORDER BY slug`).all<Row>();
         const towns = await db.prepare(`SELECT c.slug, p.slug AS pslug FROM cities c JOIN provinces p ON p.id = c.province_id ORDER BY p.slug, c.slug`).all<Row>();
         const years = await db.prepare(`SELECT DISTINCT year FROM national_candidates ORDER BY year`).all<Row>();
-        const urls = ['/', '/regional', '/officials', '/national', '/about', '/developers', ...years.results.map(y => `/national/${y['year']}`), ...provs.results.map(p => `/province/${p['slug']}`), ...towns.results.map(t => `/province/${t['pslug']}/${t['slug']}`)];
+        const urls = ['/', '/timeline', '/regional', '/officials', '/national', '/about', '/developers', ...years.results.map(y => `/national/${y['year']}`), ...provs.results.map(p => `/province/${p['slug']}`), ...towns.results.map(t => `/province/${t['pslug']}/${t['slug']}`)];
         return xml(`<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(u => `<url><loc>${SITE}${u}</loc><lastmod>${vintage}</lastmod></url>`).join('')}</urlset>`);
     }
     const m = url.pathname.match(/^\/sitemap-persons-(\d+)\.xml$/);

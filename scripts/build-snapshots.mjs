@@ -31,7 +31,7 @@ if (process.argv.includes('--check')) {
 
 async function generate() {
     // Read the existing database through its symlink. Never rebuild or modify the backup.
-    const sqlite = new DatabaseSync(path.join(root, 'data/dynasty.sqlite'), { readOnly: true });
+    const sqlite = new DatabaseSync(path.resolve(root, process.env.DYNASTY_SQLITE || 'data/dynasty.sqlite'), { readOnly: true });
     const modules = await loadWorkerModules();
     const { dataApi } = modules.api;
     const { seoFor, sitemap } = modules.seo;
@@ -69,7 +69,7 @@ async function generate() {
         for (const name of ['stats', 'coverage', 'places']) await api(name);
         const provinces = sqlite.prepare('SELECT id, slug FROM provinces ORDER BY slug').all();
         const years = sqlite.prepare('SELECT DISTINCT year FROM national_candidates ORDER BY year').all().map(row => row.year);
-        const commonPages = ['/', '/atlas', '/network', '/ledger', '/dynasties', '/regional', '/map', '/regions', '/officials', '/people', '/search', '/about', '/developers', '/api-docs', '/national', ...years.map(year => `/national/${year}`)];
+        const commonPages = ['/', '/atlas', '/network', '/ledger', '/dynasties', '/timeline', '/regional', '/map', '/regions', '/officials', '/people', '/search', '/about', '/developers', '/api-docs', '/national', ...years.map(year => `/national/${year}`)];
         await seo('seo/pages.json.gz', commonPages);
         for (const year of years) await api('national', [year, null]);
         for (const sort of ['wins', 'runs', 'losses']) await api('persons', [{ sort, page: 1, limit: 200, min_runs: 1 }]);

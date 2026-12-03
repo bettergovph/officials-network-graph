@@ -16,7 +16,7 @@ const worker = modules.index.default;
 const publicDir = new URL('../public/', import.meta.url);
 const manifest = JSON.parse(gunzipSync(await readFile(new URL('data/snapshots/manifest.json.gz', publicDir))));
 const readSnapshot = async file => JSON.parse(gunzipSync(await readFile(new URL(`data/snapshots/${file}`, publicDir)))).data;
-const databasePath = new URL('../data/dynasty.sqlite', import.meta.url).pathname;
+const databasePath = process.env.DYNASTY_SQLITE ? path.resolve(process.env.DYNASTY_SQLITE) : new URL('../data/dynasty.sqlite', import.meta.url).pathname;
 const realSqlite = existsSync(databasePath) ? new DatabaseSync(databasePath, { readOnly: true }) : null;
 const realDb = realSqlite ? d1Adapter(realSqlite) : null;
 after(() => realSqlite?.close());

@@ -1,0 +1,107 @@
+/* Timeline view: map + side panel above a horizontally scrolling strip of elections. */
+.tl { flex: 1; min-height: 0; display: flex; flex-direction: column }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+.tl-bar { display: flex; align-items: center; gap: 12px; padding: 8px 16px; background: var(--panel); border-bottom: 1px solid var(--line); flex: none; flex-wrap: wrap }
+.tl-bar h1 { font-size: 16px; line-height: 1.2; margin: 0 auto 0 0; letter-spacing: -.01em }
+.tl-main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 420px); gap: 1px; background: var(--line) }
+
+.tl-map { position: relative; background: var(--bg); min-width: 0; min-height: 0; overflow: hidden }
+.tl-map svg { position: absolute; inset: 0; width: 100%; height: 100% }
+.tl-map .coast { fill: none; stroke: rgba(255, 255, 255, .32); stroke-width: 1.2; pointer-events: none }
+.tl-map g path { stroke: var(--bg); stroke-width: .5; cursor: pointer; vector-effect: non-scaling-stroke }
+.tl-map g path:hover { stroke: var(--ink); stroke-width: 1.6 }
+.tl-map g path.sel { stroke: var(--ink); stroke-width: 1.8 }
+:root[data-theme="light"] .tl-map .coast { stroke: none }
+:root[data-theme="light"] .tl-map g path { stroke: rgba(0, 0, 0, .5); stroke-width: .5 }
+:root[data-theme="light"] .tl-map g path:is(.sel, :hover) { stroke: #000; stroke-width: 2 }
+.tl-map .inset rect { fill: var(--panel); stroke: var(--line) }
+.tl-map .inset text { fill: var(--mute); font: 500 11px var(--sans); text-anchor: middle }
+.tl-now { position: absolute; left: 20px; top: 10px; width: clamp(190px, 24vw, 270px); pointer-events: none; z-index: 1 }
+.tl-now p { margin: 14px 0 0; color: var(--mute); font-size: 14px }
+.tl-now p b { display: block; color: var(--ink); font: 700 clamp(28px, 3vw, 40px)/1.1 var(--sans); letter-spacing: -.02em; font-variant-numeric: tabular-nums }
+.tl-year { font: 700 clamp(52px, 8vw, 112px)/1 var(--sans); letter-spacing: -.05em; font-variant-numeric: tabular-nums }
+.tl-legend { position: absolute; left: 20px; bottom: 16px; width: 220px; font-size: 12px; color: var(--mute); pointer-events: none }
+.tl-legend > i { display: block; height: 10px; border-radius: 3px; margin: 6px 0 4px }
+.tl-legend .ticks { display: flex; justify-content: space-between; font-size: 11px }
+.tl-legend .ticks b { font-weight: 500; font-variant-numeric: tabular-nums }
+.tl-tip { position: absolute; z-index: 5; pointer-events: none; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 12px; box-shadow: 0 6px 20px rgba(0, 0, 0, .28); max-width: 260px }
+.tl-tip span { color: var(--mute) }
+
+.tl-side { background: var(--bg); overflow: auto; padding: 14px 16px 20px; min-height: 0 }
+.tl-side h2 { margin: 0; font-size: 20px; letter-spacing: -.01em }
+.tl-side header p { margin: 4px 0 12px; color: var(--mute) }
+.tl-side header span { color: var(--ink); white-space: nowrap }
+.tl-side h3 { font-size: 13px; margin: 14px 0 6px }
+.tl-side .mute { color: var(--mute) }
+.tl-back { color: var(--prov); margin-bottom: 6px }
+.tl-back:hover, .tl-link:hover { text-decoration: underline }
+.tl-caveat { margin: 0 0 12px; font-size: 13px; color: var(--mute) }
+.tl-note a { color: var(--ink); text-decoration: underline }
+.tl-stats { grid-template-columns: 1fr 1fr; margin: 0 }
+.tl-stats small { font-size: 12px; font-weight: 400; color: var(--mute) }
+.tl-row { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 0 8px; align-items: baseline; width: 100%; text-align: left; padding: 6px; border-radius: 8px }
+.tl-row:hover { background: var(--panel2) }
+.tl-row > i { font-style: normal; font-size: 11px; color: var(--mute); font-variant-numeric: tabular-nums }
+.tl-row .nm { font-weight: 600 }
+.tl-row .nm small { font-weight: 400; color: var(--mute); margin-left: 8px }
+.tl-row .n { font-weight: 600; font-variant-numeric: tabular-nums }
+.tl-row .bar { grid-column: 2 / 4; height: 4px; background: var(--panel2); border-radius: 2px; margin-top: 4px; overflow: hidden }
+.tl-row .bar i { display: block; height: 100% }
+.tl-grid { display: grid; grid-template-columns: minmax(80px, 1fr) repeat(9, 26px); gap: 2px; align-items: center; font-size: 12px }
+.tl-grid b { font-weight: 500; font-size: 11px; color: var(--mute); text-align: center }
+.tl-grid b.now { color: var(--ink); font-weight: 700 }
+.tl-grid a { color: var(--ink); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.tl-grid i { font-style: normal; height: 24px; display: grid; place-items: center; border-radius: 4px; font-variant-numeric: tabular-nums; background: color-mix(in oklab, var(--sur) calc(var(--a) * .6), var(--panel2)); color: var(--ink) }
+.tl-grid i.now { outline: 1.5px solid var(--ink); outline-offset: -1.5px }
+.tl-small { font-size: 12px }
+.tl-note { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 10px; color: var(--mute); font-size: 13px }
+.tl-note summary { cursor: pointer; color: var(--ink) }
+.tl-note p { margin: 8px 0 }
+
+.tl-strip { flex: none; display: flex; align-items: stretch; background: var(--panel); border-top: 1px solid var(--line) }
+.tl-play { flex: none; width: 104px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-weight: 600; border-right: 1px solid var(--line) }
+.tl-play svg { width: 48px; height: 48px; padding: 10px; border-radius: 50%; background: var(--ink); fill: var(--bg) }
+.tl-play:hover svg { opacity: .86 }
+.tl-view { position: relative; flex: 1; min-width: 0 }
+.tl-scroll { position: relative; z-index: 1; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; cursor: grab; overscroll-behavior-x: contain }
+.tl-scroll.free { scroll-snap-type: none }
+.tl-scroll:active { cursor: grabbing }
+.tl-track { position: relative; height: 116px; user-select: none }
+.tl-track svg { position: absolute; inset: 0; pointer-events: none }
+.tl-track .line { fill: none; stroke-width: 2.5; stroke-linejoin: round }
+.tl-track .ref { fill: none; stroke: var(--mute); stroke-width: 1.5; stroke-dasharray: 4 4 }
+.tl-track .base { stroke: var(--line) }
+.tl-track circle { stroke: var(--panel); stroke-width: 2 }
+.tl-stop { position: absolute; top: 0; height: 100%; scroll-snap-align: center; cursor: inherit; color: var(--mute) }
+.tl-stop b { position: absolute; left: 0; right: 0; bottom: 4px; font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums }
+.tl-stop span { position: absolute; left: 50%; transform: translateX(-50%); padding: 0 4px; background: var(--panel); font-size: 12px; font-variant-numeric: tabular-nums }
+.tl-stop:hover, .tl-stop[aria-current="true"] { color: var(--ink) }
+.tl-stop[aria-current="true"] b { font-weight: 700; font-size: 15px }
+.tl-stop[aria-current="true"] span { font-weight: 700 }
+.tl-head { position: absolute; left: 50%; top: 28px; bottom: 34px; width: 1px; background: var(--ink); opacity: .35; pointer-events: none }
+.tl-key { display: flex; gap: 14px; padding: 8px 12px 0; height: 24px; font-size: 12px; line-height: 16px; color: var(--mute); white-space: nowrap; overflow: hidden }
+.tl-key i { display: inline-block; width: 16px; border-top: 2.5px solid var(--ink); vertical-align: middle; margin-right: 6px }
+.tl-key i.ref { border-top: 1.5px dashed var(--mute) }
+.tl :is(button, a, select, summary, .tl-scroll):focus-visible { outline: 2px solid var(--ppl); outline-offset: -2px }
+
+@media (max-width: 1150px) { .tl-legend { width: 170px } .tl-now { width: 180px } }
+@media (max-width: 900px) {
+    .tl { flex: none }
+    .tl-bar { padding: 8px 12px; gap: 8px }
+    .tl-bar h1 { flex: 1 0 100% }
+    .tl-bar .ctl { min-width: 0 }
+    .tl-bar .ctl:last-child { flex: 1 } .tl-bar select { width: 100% }
+    .tl-main { display: contents }
+    .tl-map { height: 56svh; min-height: 320px; order: 1 }
+    .tl-strip { order: 2; position: sticky; bottom: 0; z-index: 4; border-bottom: 1px solid var(--line) }
+    .tl-side { order: 3; overflow: visible }
+    .tl-bar { order: 0 }
+    .tl-play { width: 72px; font-size: 12px }
+    .tl-play svg { width: 44px; height: 44px }
+    .tl-track { height: 104px }
+    .tl-legend { width: 150px; left: 12px; bottom: 10px; font-size: 11px }
+    .tl-now { left: 12px; width: 128px }
+    .tl-now p { font-size: 12px; line-height: 1.3; margin-top: 8px }
+    .tl-now p b { font-size: 24px }
+    .tl-grid { grid-template-columns: minmax(70px, 1fr) repeat(9, minmax(0, 27px)) }
+}

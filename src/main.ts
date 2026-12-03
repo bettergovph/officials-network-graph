@@ -8,8 +8,9 @@ import { regional } from './views/regional';
 import { about } from './views/about';
 import { developers } from './views/developers';
 import { mountDynasties } from './views/dynasties';
+import { timeline } from './views/timeline';
 
-type View = (root: HTMLElement, params: string[], query: URLSearchParams) => void | Promise<void> | (() => void);
+type View = (root: HTMLElement, params: string[], query: URLSearchParams) => void | (() => void) | Promise<void | (() => void)>;
 const routes: { pattern: RegExp; view: View; nav?: string }[] = [
     { pattern: /^\/$/, view: root => mountDynasties(root, 'atlas'), nav: 'dynasties' },
     { pattern: /^\/(atlas|network|ledger)\/?$/, view: (root, [d]) => mountDynasties(root, d as 'atlas' | 'network' | 'ledger'), nav: 'dynasties' },
@@ -22,6 +23,7 @@ const routes: { pattern: RegExp; view: View; nav?: string }[] = [
     { pattern: /^\/(?:officials|people)\/?$/, view: (root, _p, q) => officials(root, q), nav: 'officials' },
     { pattern: /^\/search\/?$/, view: (root, _p, q) => search(root, q), nav: 'officials' },
     { pattern: /^\/dynasties\/?$/, view: root => mountDynasties(root), nav: 'dynasties' },
+    { pattern: /^\/timeline\/?$/, view: (root, _p, q) => timeline(root, q), nav: 'timeline' },
     { pattern: /^\/about\/?$/, view: root => about(root), nav: 'about' },
     { pattern: /^\/(?:developers|api-docs)\/?$/, view: root => developers(root), nav: 'developers' },
 ];
@@ -34,14 +36,14 @@ async function render() {
     lastPath = location.pathname;
     const query = new URLSearchParams(location.search);
     if (cleanup) { cleanup(); cleanup = null; }
-    document.body.classList.toggle('full', ['/', '/dynasties', '/atlas', '/network', '/ledger'].includes(path));
+    document.body.classList.toggle('full', ['/', '/dynasties', '/atlas', '/network', '/ledger', '/timeline'].includes(path));
     for (const r of routes) {
         const m = path.match(r.pattern);
         if (!m) continue;
         document.querySelectorAll<HTMLAnchorElement>('nav.topnav a').forEach(a => a.setAttribute('aria-current', String(a.dataset['nav'] === r.nav)));
         const result = await r.view(view, m.slice(1) as string[], query);
         if (typeof result === 'function') cleanup = result;
-        const h1 = view.querySelector('.page h1')?.textContent?.trim();
+        const h1 = view.querySelector('.page h1, .tl h1')?.textContent?.trim();
         document.title = h1 && r.nav !== 'dynasties' ? `${h1} · Dynasties by BetterGov.ph` : 'Dynasties by BetterGov.ph: the political map of the Philippines';
         if (!location.hash) view.scrollTop = 0;
         return;
