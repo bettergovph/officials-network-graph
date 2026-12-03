@@ -39,6 +39,8 @@ function cached<T>(url: string): Promise<T> {
 export const loadIndex = () => cached<IndexData>('/data/index.json.gz');
 export const loadProvince = (slug: string) => cached<ProvShard>(`/data/prov/${slug}.json.gz`);
 export const loadPeople = (letter: string) => cached<PeopleRow[]>(`/data/people/${letter}.json.gz`);
+export type SnapshotPeopleRow = [...PeopleRow, firstYear: number];
+export const loadSnapshotPeople = (letter: string) => cached<{ data: SnapshotPeopleRow[] }>(`/data/snapshots/search/${letter}.json.gz`).then(snapshot => snapshot.data);
 export const loadNational = (year: number | string) => cached<NationalData>(`/data/national/${year}.json.gz`);
 
 export function findProvince(index: IndexData, slug: string): { region: PlaceRegion; province: PlaceProvince } | null {
@@ -61,3 +63,17 @@ export async function api<T>(path: string): Promise<T | null> {
         return await res.json() as T;
     } catch { return null; }
 }
+
+/** Surname groups over time (scripts/build-timeline.mjs). Counts are [seats in a group of 2+, officials]. */
+export type TimelineCount = [inGroup: number, total: number];
+/** Surnames that form a group in at least one election of the province, including elections where they hold one seat. */
+export type TimelineGroup = [surname: string, officials: number, topOffices: number];
+export interface TimelineCell { all: TimelineCount; top: TimelineCount; groups: TimelineGroup[]; partial?: boolean }
+export interface TimelineData {
+    built: string; years: number[];
+    /** `all` equals the atlas. `last` matches last names only; `middle` is the share of winners listed with a full middle name. */
+    totals: { all: TimelineCount; top: TimelineCount; pair: TimelineCount; last: { all: TimelineCount; top: TimelineCount }; middle: number }[];
+    parent: Record<string, string>;
+    provinces: Record<string, { name: string; region: string; cells: (TimelineCell | null)[] }>;
+}
+export const loadTimeline = () => cached<TimelineData>('/data/timeline.json.gz');
