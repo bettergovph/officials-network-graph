@@ -41,6 +41,8 @@ export const loadProvince = (slug: string) => cached<ProvShard>(`/data/prov/${sl
 export const loadPeople = (letter: string) => cached<PeopleRow[]>(`/data/people/${letter}.json.gz`);
 export type SnapshotPeopleRow = [...PeopleRow, firstYear: number];
 export const loadSnapshotPeople = (letter: string) => cached<{ data: SnapshotPeopleRow[] }>(`/data/snapshots/search/${letter}.json.gz`).then(snapshot => snapshot.data);
+/** Retired person ids and the "province/id" that replaced them (scripts/build-redirects.mjs). */
+export const loadRedirects = () => cached<Record<string, string>>('/data/person-redirects.json.gz').catch((): Record<string, string> => ({}));
 export const loadNational = (year: number | string) => cached<NationalData>(`/data/national/${year}.json.gz`);
 
 export function findProvince(index: IndexData, slug: string): { region: PlaceRegion; province: PlaceProvince } | null {
