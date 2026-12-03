@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0038a8">
+  <title>Kilala — Get to know your local politicians · BetterGov.ph</title>
+  <meta name="description" content="Sino ang nasa lugar mo? Explore local election records and shared names in your province. A free, community-built tool by BetterGov.ph.">
+  <meta property="og:title" content="Kilala · Know the names. Explore the connections.">
+  <meta property="og:description" content="Start with your hometown. Explore Philippine local election records and shared surnames, with the context behind the data.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="/favicon-32x32.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+  <a class="skip-link" href="#location">Skip to location search</a>
+  <header class="site-header wrap">
+    <a class="wordmark" href="/kilala" aria-label="Kilala home">kilala<span class="wordmark-dot">✳</span><span class="brand-credit">a <b>BetterGov.ph</b> project</span></a>
+    <nav aria-label="Main navigation"><a href="#how-it-works">How it works</a><a href="#sources">Our sources <span aria-hidden="true">↗</span></a><a class="about-link" href="https://about.bettergov.ph" target="_blank" rel="noopener noreferrer">About BetterGov <span aria-hidden="true">↗</span></a></nav>
+  </header>
+  <main>
+    <section class="hero wrap" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="live-dot"></span> YOUR TOWN. YOUR CURIOSITY.</p>
+        <h1 id="hero-title">Familiar faces.<br><span>Familiar names?</span></h1>
+        <p class="hero-description">May kilala ka ba? Get to know the people in your local election records—and see where their names connect.</p>
+        <a class="hero-link" href="#location">Let’s start with your hometown <span aria-hidden="true">↘</span></a>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <span class="art-spark spark-one">✳</span><span class="art-spark spark-two">✧</span>
+        <div class="art-line line-one"></div><div class="art-line line-two"></div>
+        <div class="name-card card-back"><div class="card-label">HELLO, MY NAME IS</div><div class="doodle-person"><span class="doodle-head"></span><span class="doodle-body"></span></div><div class="fake-name"></div></div>
+        <div class="name-card card-front"><div class="card-label">HELLO, MY NAME IS</div><div class="doodle-person person-two"><span class="doodle-head"></span><span class="doodle-body"></span></div><div class="fake-name"></div><span class="tiny-star">✦</span></div>
+        <span class="art-question">?</span><div class="art-sticker">Same name?<br><b>There’s more to know.</b></div>
+        <span class="art-caption">CONNECT THE DOTS. CHECK THE CONTEXT.</span>
+      </div>
+    </section>
+
+    <section class="location-section wrap" id="location" aria-labelledby="location-title">
+      <div class="location-heading"><div><p class="eyebrow">01 / FIND YOUR PLACE</p><h2 id="location-title">Saan ka sa Pilipinas?</h2></div><p>Pick a place. Meet the names.<br><span>No sign-up. Just public information.</span></p></div>
+      <form id="location-form">
+        <div class="location-fields">
+          <label><span>Province / NCR district</span><select id="province" required disabled><option value="">Loading places…</option></select></label>
+          <label><span>City / municipality <small>optional</small></span><select id="town" disabled><option value="">Choose a province first</option></select></label>
+          <label class="year-field"><span>Election year</span><select id="year" disabled><option value="">Loading…</option></select></label>
+          <button class="primary-button" id="explore" type="submit" disabled>Let’s explore <span aria-hidden="true">↗</span></button>
+        </div>
+        <div class="location-bottom"><p><span aria-hidden="true">◎</span> Choose any place—no location permission needed.</p><button class="text-button" type="button" id="try-example" disabled>Just looking? Try a place <span aria-hidden="true">→</span></button></div>
+      </form>
+      <p id="load-status" class="load-status" role="status" aria-live="polite">Getting the place directory ready…</p>
+      <button id="retry" class="text-button" type="button" hidden>Try loading again →</button>
+      <div class="map-picker" aria-labelledby="map-title">
+        <div class="map-intro"><p class="eyebrow">OR, TAKE THE SCENIC ROUTE</p><h3 id="map-title">Point to your<br>corner of the country.</h3><p>Tap a province, then a town. We’ll bring up the names from there.</p><div class="map-location"><span aria-hidden="true">◎</span><span id="map-selection">The Philippines</span></div><p id="map-status" role="status" aria-live="polite">Unfolding the map…</p><button class="text-button" type="button" id="map-retry" hidden>Try the map again →</button><div class="map-actions"><button class="secondary-button" type="button" id="map-country" disabled>All Philippines ↗</button><button class="text-button" type="button" id="map-province" hidden>Whole province ↗</button></div></div>
+        <div class="map-frame"><div id="location-map" role="region" aria-label="Interactive location map. Select a province or town, or use the dropdowns above."></div><span class="map-key"><i></i> Selected place</span></div>
+        <p class="map-footnote">Simplified 2023 administrative boundaries—not historical electoral districts. Some places have no matching boundary; the dropdowns remain available.</p>
+      </div>
+    </section>
+
+    <section id="results" class="results wrap" aria-labelledby="results-title" hidden>
+      <div class="results-heading"><div><p class="eyebrow">02 / MEET THE NAMES</p><h2 id="results-title" tabindex="-1"></h2><p id="results-context"></p></div><button id="share" class="secondary-button" type="button">Copy this view <span aria-hidden="true">↗</span></button></div>
+      <div class="results-summary" id="results-summary"></div>
+      <div class="context-note"><span class="note-icon" aria-hidden="true">i</span><p><b>A shared name is a starting point, not a family tree.</b> Name matches use elected officials’ surnames and middle names within the same province and election. They do not prove a family relationship. <a href="#sources">See how this works ↗</a></p></div>
+      <div class="result-filters">
+        <label class="search-field"><span class="sr-only">Search these names</span><span aria-hidden="true">⌕</span><input type="search" id="name-search" placeholder="Find a familiar name…" autocomplete="off"></label>
+        <label><span class="sr-only">Filter by office</span><select id="office"><option value="">Every office</option></select></label>
+        <label><span class="sr-only">Filter by election result</span><select id="result-filter"><option value="all">All candidates</option><option value="elected">Elected in this year</option></select></label>
+      </div>
+      <div class="list-meta"><p id="result-count" role="status" aria-live="polite"></p><span>Office, then surname A–Z</span></div>
+      <div id="candidate-grid" class="candidate-grid"></div>
+      <button class="secondary-button load-more" id="load-more" type="button" hidden>Show more names ↓</button>
+      <p id="share-status" class="share-status" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="how-section wrap" id="how-it-works" aria-labelledby="how-title">
+      <div class="section-heading"><p class="eyebrow">A LITTLE CURIOSITY GOES A LONG WAY</p><h2 id="how-title">From “sino ’yan?” to “ah, kilala ko.”</h2></div>
+      <div class="steps"><article><span class="step-mark mark-blue">01 <span aria-hidden="true">↗</span></span><h3>Find your corner.</h3><p>Choose a province and town to explore its local election records.</p></article><article><span class="step-mark mark-pink">02 <span aria-hidden="true">⌕</span></span><h3>Follow the names.</h3><p>Meet the candidates, browse their election history, and explore shared surnames.</p></article><article><span class="step-mark mark-yellow">03 <span aria-hidden="true">✳</span></span><h3>Keep asking questions.</h3><p>Check the source. Read the context. There’s always more to a person than a name.</p></article></div>
+    </section>
+
+    <section class="sources-section wrap" id="sources" aria-labelledby="sources-title">
+      <div class="source-intro"><span class="source-star" aria-hidden="true">✳</span><p class="eyebrow">OPEN DATA. OPEN MINDS.</p><h2 id="sources-title">A little context.<br>A lot of clarity.</h2><p>Public information should be easy to understand. That includes knowing what the data can—and can’t—tell us.</p><a href="/about">Explore the full methodology <span aria-hidden="true">↗</span></a></div>
+      <div class="source-questions">
+        <details open><summary>Does a shared surname mean they’re related?</summary><p>No. These are name matches, not verified family connections. We group two or more elected people in a province and election when a surname also appears as another person’s surname or full middle name. Common names can connect unrelated people; relatives with different names can be missed. A missing match does not establish that someone has no political relatives.</p></details>
+        <details><summary>Where do the election records come from?</summary><p>Records come from <a href="https://robertrleung.github.io/OpenHalalan/" target="_blank" rel="noopener noreferrer">Open Halalan: The Philippine National and Local Election Dataset</a> by Robert R. Leung. The dataset covers local winners from 2001–2025 and candidate vote counts from 2010–2025. <span id="data-vintage"></span></p><p>Earlier elections contain winners only, and some 2010 and 2013 vote records are missing. A person’s history can contain uncertain name matches. Result and matching notes appear in each profile.</p></details>
+        <details><summary>Is this a current candidate list or an official ballot?</summary><p>No. This is a historical election explorer. An “elected” label refers to the selected election result, not a guarantee that the person still holds office. These local records do not include the national ballot. District coverage may be incomplete or based on another election’s mapping; we identify those cases in the results.</p></details>
+        <details><summary>Who’s behind Kilala?</summary><p>Kilala is part of <a href="https://about.bettergov.ph" target="_blank" rel="noopener noreferrer">BetterGov.ph</a>, a volunteer-driven civic technology movement making public information easier to access and understand. This is an independent community project, not an official government website. Explore the <a href="/">Dynasties data explorer</a> for the wider picture.</p></details>
+      </div>
+    </section>
+    <section class="closing-strip"><div class="wrap"><p>Curiosity is a good place to start.</p><a href="#location">Kilalanin natin. <span aria-hidden="true">↗</span></a></div></section>
+  </main>
+  <footer class="site-footer wrap"><a href="https://about.bettergov.ph" target="_blank" rel="noopener noreferrer"><img src="https://assets.bettergov.ph/logos/webp/horizontal-black.webp" width="154" height="32" alt="BetterGov.ph"></a><p>Community-built. Open source. For everyone.<br><span>Not an official government website.</span></p><a href="https://github.com/bettergovph/officials-network-graph" target="_blank" rel="noopener noreferrer">Built in the open ↗</a></footer>
+  <dialog id="profile-dialog" aria-labelledby="profile-title"><div class="dialog-top"><span class="eyebrow">THE PUBLIC RECORD</span><button type="button" id="close-profile" class="close-button" aria-label="Close profile">✕</button></div><div id="profile-content"></div></dialog>
+  <noscript><p class="wrap">Please enable JavaScript to explore places and election records. You can also <a href="/regional">browse the main election directory</a>.</p></noscript>
+  <script type="module" src="/src/kilala/main.ts"></script>
+</body>
+</html>

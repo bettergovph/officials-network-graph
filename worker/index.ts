@@ -173,6 +173,10 @@ export default {
             return Response.redirect(`https://${SITE_HOST}${url.pathname}${url.search}`, 302);
         }
         if (!url.pathname.startsWith('/api')) {
+            // Kilala is a separate static entry. Cloudflare canonicalizes kilala.html
+            // to /kilala; both must bypass the main app's SEO/snapshot router.
+            if (url.pathname === '/kilala' || url.pathname === '/kilala.html') return env.ASSETS.fetch(request);
+            if (url.pathname === '/kilala/') return Response.redirect(new URL(`/kilala${url.search}`, url).href, 308);
             if (url.pathname === '/robots.txt') return robots();
             if (url.pathname.startsWith('/sitemap')) {
                 try {
