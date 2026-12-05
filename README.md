@@ -2,7 +2,7 @@
 
 Every candidate for local office in the Philippines since 2001, who won, who lost, who keeps coming back, and which surnames hold the seats. Browse by region, province and town, look up a politician, or open the surname-bloc analysis.
 
-View the project at [https://dynasties.bettergov.ph](https://dynasties.bettergov.ph). The API and MCP server answer at [https://officials.bettergov.ph](https://officials.bettergov.ph).
+View the project at [https://dynasties.bettergov.ph](https://dynasties.bettergov.ph). The API is at [https://dynasties.bettergov.ph/api/v1](https://dynasties.bettergov.ph/api/v1) and the MCP server at `https://dynasties.bettergov.ph/mcp`.
 
 ### What is in it
 
@@ -42,7 +42,7 @@ Vite builds both entries into the same `dist` and the existing Worker serves `/k
 
 ### API and MCP
 
-The same Worker serves a read-only JSON API under `/api/v1` and a Model Context Protocol server at `/mcp`, both over the D1 database, on `officials.bettergov.ph`. See [docs/api.md](docs/api.md) or the site's API & MCP page.
+The same Worker serves a read-only JSON API under `/api/v1` and a Model Context Protocol server at `/mcp`, both over the D1 database, on `dynasties.bettergov.ph`. See [docs/api.md](docs/api.md) or the site's API & MCP page.
 
 ### Development
 

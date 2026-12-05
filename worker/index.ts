@@ -19,9 +19,10 @@ export interface Env {
 }
 
 const VERSION = '1.0.0';
-const API_HOST = 'officials.bettergov.ph'; // API and MCP live here; the site lives on SITE_HOST. The workers.dev host serves both.
-const SITE_HOST = 'dynasties.bettergov.ph';
-const API_BASE = `https://${API_HOST}`;
+// Former API host. It no longer resolves; if it is ever pointed back at this Worker, it serves the API and sends pages to SITE_HOST.
+const API_HOST = 'officials.bettergov.ph';
+const SITE_HOST = 'dynasties.bettergov.ph'; // serves the site, the API and MCP
+const API_BASE = `https://${SITE_HOST}`;
 const SOURCE = 'Leung, Robert R. Open Halalan: The Philippine National and Local Election Dataset. https://robertrleung.github.io/OpenHalalan/';
 const LICENSE = 'Derived data CC0 1.0 by BetterGov.ph; cite Open Halalan for election results and PSA for poverty incidence.';
 const DOCS = 'https://dynasties.bettergov.ph/developers';

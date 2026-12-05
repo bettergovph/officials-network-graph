@@ -31,13 +31,13 @@ const TOOLS: [string, string][] = [
     ['get_coverage', 'What each election contains and the known gaps'],
 ];
 
-const API_BASE = 'https://officials.bettergov.ph';
+const API_BASE = 'https://dynasties.bettergov.ph';
 
 export function developers(root: HTMLElement) {
     const origin = API_BASE;
     root.innerHTML = `<div class="page narrow">${crumbs([{ label: 'Philippines', href: '/regional' }, { label: 'API & MCP' }])}
   <h1>API and MCP</h1>
-  <p class="lede">Everything on this site is available as a read-only JSON API and as a Model Context Protocol server for AI assistants, served from <code>officials.bettergov.ph</code>. No key needed, CORS open, cached at the edge for a day.</p>
+  <p class="lede">Everything on this site is available as a read-only JSON API and as a Model Context Protocol server for AI assistants, served from <code>dynasties.bettergov.ph</code>. No key needed, CORS open, cached at the edge for a day.</p>
   <div class="card pad"><div class="kicker">Base URL</div><code class="block">${esc(origin)}</code></div>
 
   <h2>REST, <code>/api/v1</code></h2>
